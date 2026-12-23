@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cold plate blockage monitor: simulator</title>
+<meta name="claude:search" content="Interactive simulator of a blockage detector for twelve parallel liquid cold-plate branches. Choose which branch clogs and how fast, then scrub through time to see branch states, estimated flow loss, predicted chip temperature, hours to the limit and the recommended action. Looks like a rack cooling monitoring dashboard; all data is simulated.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <h1>Cold plate blockage monitor</h1>
+  <p class="sub">A partly blocked cold plate takes less flow than its neighbours and runs hot. This simulator runs a detector on twelve parallel branches: it finds the branch, sizes the loss, predicts the hotspot and suggests a response. Choose a fault, then drag the time slider.</p>
+  <div class="banner"><strong>Simulated data.</strong> Flow is inferred from server power and return temperature, the way a real rack without per-branch flow meters would do it. Thresholds and the thermal model are illustrative.</div>
+  <div class="layout">
+    <div class="controls" id="controls"></div>
+    <div class="results" id="results"></div>
+  </div>
+  <details>
+    <summary>How it works and its limits</summary>
+    <ul>
+      <li>Branch flow is estimated from the heat balance, flow = η·P / (cp·ΔT). The detector uses each branch's flow relative to the median branch, which cancels pump speed and fluid changes, and compares it with the share learned in the first day or so.</li>
+      <li>Severity is a smoothed estimate of lost flow capacity. A CUSUM statistic catches small, steady drifts early. Readings taken just after a server power step are ignored.</li>
+      <li>Pressure drop divided by flow squared is tracked for the whole manifold. If it rises while no branch moves, the restriction is shared (a filter or header), so no branch is blamed.</li>
+      <li>Chip temperature uses a lumped model: supply temperature + coolant rise + power × a resistance that grows as flow falls. It needs calibrating for real plates.</li>
+      <li>Recommended actions escalate: inspect, raise pump speed (up to +15 %), cap server power, isolate the branch. They are advice only.</li>
+      <li>The simulated sensors are cleaner than many real ones. Quantised or biased temperature sensors slow detection.</li>
+    </ul>
+  </details>
+</div>
+<script src="model.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
