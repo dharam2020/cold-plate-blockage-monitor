@@ -49,19 +49,20 @@ function hoursToLimit(hours, loss, limit, windowH = 6) {
   return Math.max(0, (limit - loss[n - 1]) / slope);
 }
 // advisory response for one branch
-function recommend(state, loss, power, healthy, tin, limit, hist, marginC = 5, maxSpeed = 1.15) {
+function recommend(state, loss, power, healthy, tin, limit, hist, peak, marginC = 5, maxSpeed = 1.15) {
   if (state <= 1) return { kind: 'none', text: 'Branch healthy.', info: {} };
-  const flowNow = healthy * (1 - loss), heat = Thermal.eta * power;
-  const tNow = chipTemp(heat, flowNow, tin), margin = limit - tNow;
-  const lim = lossAtLimit(power, healthy, tin, limit);
+  const design = peak != null ? Math.max(power, peak) : power;
+  const flowNow = healthy * (1 - loss);
+  const tNow = chipTemp(Thermal.eta * power, flowNow, tin), tPeak = chipTemp(Thermal.eta * design, flowNow, tin), margin = limit - tPeak;
+  const lim = lossAtLimit(design, healthy, tin, limit);
   const eta = hist && lim != null ? hoursToLimit(hist.hours, hist.loss, lim) : null;
-  const info = { tNow, margin, lim, eta };
+  const info = { tNow, tPeak, margin, lim, eta };
   if (state === 2) return { kind: 'monitor', text: `Flow share down ${(loss * 100).toFixed(0)} %. Log it and review at the next visit.`, info };
   if (margin > marginC) {
     const e = eta != null ? `, about ${eta.toFixed(0)} h to the chip limit at the current trend` : '';
     return { kind: 'inspect', text: `Flow capacity down ${(loss * 100).toFixed(0)} %${e}. ${state === 4 ? 'Inspect or flush soon.' : 'Schedule inspection or flush.'}`, info };
   }
-  const target = limit - marginC, need = flowForLimit(power, tin, target);
+  const target = limit - marginC, need = flowForLimit(design, tin, target);
   if (need != null) {
     const speed = need / Math.max(flowNow, 1e-6);
     if (speed <= maxSpeed) return { kind: 'raise pump', text: `Raise pump speed by ${((speed - 1) * 100).toFixed(0)} % (pump power ×${Math.pow(speed, 3).toFixed(2)}) to hold the chip ${marginC} K below its limit.`, info };
