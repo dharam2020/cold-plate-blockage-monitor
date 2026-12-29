@@ -65,6 +65,10 @@ be healthy when the detector starts.
 - Everything shown here is simulated. Nothing has been validated on a real loop.
 - Simulated temperature sensors are cleaner than many real ones. Quantised or biased sensors slow
   detection; flow meters on a few critical rows remove that dependence.
+- Time to the chip limit is a first-order estimate. It uses the highest power the branch drew in the
+  last 24 hours and a straight-line trend of the smoothed loss. In five test seeds it was within about
+  25 hours of the true crossing once the loss was above 20 %; at 10 % loss it can be much further off,
+  and a heavier workload than the last day's peak makes it optimistic.
 - The chip temperature model is lumped and needs calibrating for the actual cold plate.
 - Recommendations are advisory. Do not connect them to pumps or power limits without site-specific
   interlocks and review.
