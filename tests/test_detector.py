@@ -90,3 +90,18 @@ def test_power_cap_keeps_predicted_chip_below_limit():
     from manifold_monitor.hotspot import predict_chip_temp
     t = predict_chip_temp(0.75 * act.details["power_cap_w"], 7.5 * 0.25, 35.0, ThermalModel(), Fluid())
     assert t <= 80.0 - 5.0 + 0.1
+
+
+def test_peak_power_makes_the_limit_estimate_more_cautious():
+    status = _status(BranchState.ALARM, 0.31)
+    present = recommend(status, **KW)
+    peaked = recommend(status, peak_power_w=6500.0, **KW)
+    assert peaked.details["loss_at_limit"] < present.details["loss_at_limit"]
+    assert peaked.details["margin_c"] < present.details["margin_c"]
+
+
+def test_peak_below_present_power_is_ignored():
+    status = _status(BranchState.ALARM, 0.31)
+    a = recommend(status, **KW)
+    b = recommend(status, peak_power_w=3000.0, **KW)
+    assert a.details["loss_at_limit"] == b.details["loss_at_limit"]
