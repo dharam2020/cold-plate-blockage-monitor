@@ -34,25 +34,32 @@ class Action:
 def recommend(status: BranchStatus, *, power_w: float, healthy_flow_lpm: float, t_in_c: float,
               limit_c: float, thermal: ThermalModel = ThermalModel(), fluid: Fluid = Fluid(),
               margin_c: float = 5.0, max_speed_ratio: float = 1.15,
-              history: Optional[Tuple[np.ndarray, np.ndarray]] = None) -> Action:
+              history: Optional[Tuple[np.ndarray, np.ndarray]] = None,
+              peak_power_w: Optional[float] = None) -> Action:
     """Choose a response for one branch.
 
     Escalation order once the chip is within ``margin_c`` of its limit, or the branch is in ALARM:
     raise pump speed if that restores enough flow within ``max_speed_ratio``; otherwise cap the
     server power; if the cap would remove most of the load, isolate the branch.
+
+    ``power_w`` is the present electrical power. ``peak_power_w`` is the highest power the branch has
+    recently drawn (for example over the last day). The chip limit is judged against the peak, because
+    that is when the chip gets there first; if it is not given, the present power is used.
     """
     if status.state in (BranchState.BASELINE, BranchState.NORMAL):
         return Action(ActionKind.NONE, "Branch healthy.")
 
+    design_w = max(power_w, peak_power_w) if peak_power_w is not None else power_w
     flow_now = healthy_flow_lpm * (1.0 - status.loss)
-    heat = thermal.heat_to_liquid * power_w
-    temp_now = predict_chip_temp(heat, flow_now, t_in_c, thermal, fluid)
-    margin_now = limit_c - temp_now
-    lim_loss = loss_at_limit(power_w, healthy_flow_lpm, t_in_c, limit_c, thermal, fluid)
+    temp_now = predict_chip_temp(thermal.heat_to_liquid * power_w, flow_now, t_in_c, thermal, fluid)
+    temp_peak = predict_chip_temp(thermal.heat_to_liquid * design_w, flow_now, t_in_c, thermal, fluid)
+    margin_now = limit_c - temp_peak
+    lim_loss = loss_at_limit(design_w, healthy_flow_lpm, t_in_c, limit_c, thermal, fluid)
     eta_h = None
     if history is not None and lim_loss is not None:
         eta_h = hours_to_limit(history[0], history[1], lim_loss)
-    info = {"loss": status.loss, "predicted_chip_c": temp_now, "margin_c": margin_now}
+    info = {"loss": status.loss, "predicted_chip_c": temp_now, "predicted_chip_peak_c": temp_peak,
+            "margin_c": margin_now}
     if lim_loss is not None:
         info["loss_at_limit"] = lim_loss
     if eta_h is not None:
@@ -68,7 +75,7 @@ def recommend(status: BranchStatus, *, power_w: float, healthy_flow_lpm: float, 
                       f"Branch {status.index}: flow capacity down {status.loss:.0%}{eta}. {urgency}.", info)
 
     target = limit_c - margin_c
-    need = flow_for_limit(power_w, t_in_c, target, thermal, fluid)
+    need = flow_for_limit(design_w, t_in_c, target, thermal, fluid)
     if need is not None:
         speed = need / max(flow_now, 1e-6)
         if speed <= max_speed_ratio:
