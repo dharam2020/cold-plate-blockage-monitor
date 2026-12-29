@@ -23,6 +23,7 @@
       <li>Severity is a smoothed estimate of lost flow capacity. A CUSUM statistic catches small, steady drifts early. Readings taken just after a server power step are ignored.</li>
       <li>Pressure drop divided by flow squared is tracked for the whole manifold. If it rises while no branch moves, the restriction is shared (a filter or header), so no branch is blamed.</li>
       <li>Chip temperature uses a lumped model: supply temperature + coolant rise + power × a resistance that grows as flow falls. It needs calibrating for real plates.</li>
+      <li>Time to the chip limit uses the highest power each branch drew in the last 24 hours and a straight-line trend of the smoothed loss. It is a first-order estimate: once the loss is above about 20 % it was within roughly 25 hours of the true crossing in the test runs, but at 10 % loss it can be far off, and a heavier workload than the last day's peak makes it optimistic.</li>
       <li>Recommended actions escalate: inspect, raise pump speed (up to +15 %), cap server power, isolate the branch. They are advice only.</li>
       <li>The simulated sensors are cleaner than many real ones. Quantised or biased temperature sensors slow detection.</li>
     </ul>
