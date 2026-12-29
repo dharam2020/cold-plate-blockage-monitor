@@ -113,10 +113,11 @@ function render() {
   if (sim.healthy && st >= 1) {
     const hist = { hours: [], loss: [] };
     for (let k = Math.max(0, s - 360); k <= s; k += 6) { hist.hours.push(k / 60); hist.loss.push(sim.estLoss[k * N + i]); }
-    const lim = lossAtLimit(power, sim.healthy[i], sim.tin, sim.limit);
+    let peak = 0; for (let k = Math.max(0, s - 1439); k <= s; k++) peak = Math.max(peak, sim.power[k * N + i]);
+    const lim = lossAtLimit(Math.max(power, peak), sim.healthy[i], sim.tin, sim.limit);
     add('Predicted chip temp', f1(chipTemp(Thermal.eta * power, sim.healthy[i] * (1 - est), sim.tin)) + ' °C');
-    add('Flow loss at chip limit', lim == null ? 'not reached' : pct(lim));
-    const act = recommend(st, est, power, sim.healthy[i], sim.tin, sim.limit, hist);
+    add('Flow loss at chip limit (at recent peak power)', lim == null ? 'not reached' : pct(lim));
+    const act = recommend(st, est, power, sim.healthy[i], sim.tin, sim.limit, hist, peak);
     const a = el('div', 'action', null, detail); el('b', null, act.kind, a); a.appendChild(document.createTextNode(act.text));
   }
   charts.textContent = '';
