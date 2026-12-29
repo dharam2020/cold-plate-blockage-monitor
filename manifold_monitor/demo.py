@@ -37,8 +37,10 @@ def run(sc: Scenario, limit_c: float = CHIP_LIMIT_C):
                 if first[s] is None and st.state >= s:
                     first[s] = smp.time_s / 3600.0
             if st.state >= BranchState.WARNING and k % 60 == 0:
+                lo = max(0, k - 1439)
+                peak = float(max(x.power_w[sc.blocked] for x in samples[lo:k + 1]))
                 act = recommend(
-                    st, power_w=float(smp.power_w[sc.blocked]),
+                    st, power_w=float(smp.power_w[sc.blocked]), peak_power_w=peak,
                     healthy_flow_lpm=float(det.healthy_flow_lpm[sc.blocked]), t_in_c=smp.t_in_c,
                     limit_c=limit_c, thermal=thermal, fluid=fluid, history=det.history(sc.blocked))
                 if act.kind not in seen_actions:
